@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Tommy&Jennifer's ValentineDay</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: 'ZCOOL KuaiLe', cursive; }
+        canvas { display: block; }
+        
+        /* 加载提示 (引导用户点击) */
+        #loading {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: white; font-size: 18px; pointer-events: none; text-align: center;
+            z-index: 10; letter-spacing: 2px; text-shadow: 0 0 10px rgba(255, 192, 203, 0.5);
+            width: 100%;
+        }
+
+        /* 1. 信封按钮样式 */
+        #letterBtn {
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            padding: 12px 25px;
+            background: rgba(183, 110, 121, 0.9); /* 玫瑰金 */
+            color: white; border: 2px solid #ffccd5; border-radius: 30px;
+            cursor: pointer; font-size: 18px; z-index: 100;
+            box-shadow: 0 0 15px rgba(183, 110, 121, 0.6);
+            animation: floatBtn 2.5s infinite ease-in-out;
+            display: none; font-family: 'ZCOOL KuaiLe', cursive; 
+        }
+        @keyframes floatBtn { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-8px); } }
+
+        /* 2. 信纸遮罩层 */
+        #letterOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85); z-index: 200;
+            display: none; justify-content: center; align-items: center;
+            opacity: 0; transition: opacity 0.8s;
+        }
+
+        /* 3. 信纸主体 */
+        #letterPaper {
+            width: 85%; max-width: 500px; max-height: 80vh;
+            background: #fffdf2; /* 米黄色信纸 */
+            padding: 30px 25px; border-radius: 10px;
+            box-shadow: 0 0 25px rgba(255, 255, 255, 0.15);
+            overflow-y: auto; position: relative;
+            background-image: linear-gradient(#e6e6e6 1px, transparent 1px);
+            background-size: 100% 36px; line-height: 36px; 
+        }
+
+        #letterPaper::-webkit-scrollbar { width: 6px; }
+        #letterPaper::-webkit-scrollbar-thumb { background-color: #B76E79; border-radius: 3px; }
+
+        .letter-title {
+            text-align: center; font-size: 26px; color: #d45d79; 
+            margin-bottom: 25px; font-weight: normal;
+        }
+        .letter-body {
+            font-size: 18px; color: #555; 
+            white-space: pre-wrap; text-align: left;
+            font-family: 'ZCOOL KuaiLe', cursive;
+        }
+        
+        #closeLetter {
+            margin-top: 30px; width: 100%; padding: 12px;
+            background: #d45d79; color: white; border: none; border-radius: 20px;
+            font-size: 18px; cursor: pointer;
+            font-family: 'ZCOOL KuaiLe', cursive;
+            transition: transform 0.2s;
+        }
+        #closeLetter:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+    <audio id="bgMusic" loop>
+        <source src="music.mp3" type="audio/mp3">
+        <source src="music.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="loading"><br>click here！<br>2026.2.14天天开心哦</div>
+    
+    <div id="letterBtn" onclick="openLetter()"> 还有一封信</div>
+
+    <div id="letterOverlay">
+        <div id="letterPaper">
+            <div class="letter-title">秘密</div>
+            <div id="typewriter" class="letter-body"></div>
+            <button id="closeLetter" onclick="closeLetter()">iloveu❤</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <script>
+        // --- 0. 音乐控制逻辑 ---
+        const bgMusic = document.getElementById('bgMusic');
+        let musicStarted = false;
+
+        function startMusic() {
+            if (!musicStarted) {
+                bgMusic.play().then(() => {
+                    musicStarted = true;
+                }).catch(err => {
+                    console.log("等待交互后播放音乐");
+                });
+            }
+        }
+        // 任何点击都会尝试开启音乐
+        window.addEventListener('click', startMusic);
+        window.addEventListener('touchstart', startMusic);
+
+
+        // --- 信件内容 ---
+        const letterContent = 
+`宝宝好呀，情人节快乐~
+
+我看了好多的礼物但是都觉得差一点点，等你想要新的球鞋或者等我赚更多的钱就给你买一整盒泡泡玛特吧！
+
+所以我重新打开了那个很久都没有添加的备忘录，一点点回想当时我们发生了什么，我又是为什么写下这件事。我很开心我们现在还陪在对方身边，但是我知道这多亏了我们总是睡一觉起来就好了^o^
+
+磨合与改变不是一件简单的事，谢谢你真心对我。其实我今天偷偷看了好多遍我们俩的朋友圈，从来不存照片的我感觉那段记忆就这样断片，真的特别难过。我不知道当初我第一次删朋友圈的时候有没有想到今天，我们犯过的错都是那么让人心碎，却又无奈过去不能改变。
+
+我多想从头再来一次，从一开始就包容你相信你，不再伤你的心，让我们别再吵架，让我们和我们想象中甜蜜的情侣一样让大家认可，不会互相别扭。
+
+当时我说：
+1. 我在和别人玩的时候，他可能很孤单。
+2. 我生气的时候，他会委屈的。
+3. 我误会他拥有很幸福很有钱的生活，但他愿意把东西都分给我，愿意把我放第一。
+4. 他有活动很开心的时候，我应该支持和为此开心，而不是感到嫉妒。我也有很好的未来、很好的朋友、很好的活动，我们并肩而行。
+5. 答应他的事要做到，比如他不希望我喝一点酒，不然他会感觉我在骗他而失望。
+6. 多给他发信息，无论是有意思的抖音还是日常汇报，我不应该说累，不然他会很矛盾。
+7. 他是一个自己想多见我会改成“我想见他”的人，会因为我见朋友和我不那么关心他就感到伤心的人。
+8. 我必须动脑，不能说气话，一生气就分手。
+9. 不能因为各种想法骗他。
+10. 要站在你的角度想问题，不能说什么喜欢自己一个人做什么。
+11. 我要接受差异，他要避开差异，悄悄做那些观念与我不同的事。周末就学习休息都一起，周中就互相鼓励消遣，当对方最有趣的朋友。
+12. 说话前先思考。
+13. 他相信我以后会理解他的伤心，然后他就会特别特别开心。
+14. 他付出了很多，但是不爱说。
+
+看到这，我真的很自责，从你过生日那天到今天，我们还是不够成熟。但是无论如何我们还在一起，未来就什么都有可能。
+
+就像我转发给你的评论那样，可能很多很幸福的夫妻也经历过很严重的吵架，只要总有人低头，一点点走过这段时光就好了。
+
+我一定会记得，从小感受到的也不一定是对的，我们对一件事感到舒服只能说明我们习惯它带给我们的感受，并非这是好的。
+
+人生路漫漫，不就是要体验吗，有你陪我一起感受不同就是我最大的幸运。`;
+
+        // --- 3D 场景配置 ---
+        const TOTAL_CARDS = 34; 
+        const PHOTO_COUNT = 9;  // 9张照片
+        const FILL_TEXTS = ["Happy\nValentine's", "I Love U", "开开心心", "Forever", "❤", "My Love", "Only You"]; 
+        
+        // --- 场景初始化 ---
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050510, 0.002);
+        scene.background = new THREE.Color(0x050510);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 30;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // --- 灯光 ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+        const pointLight = new THREE.PointLight(0xff9999, 1.5, 100); 
+        scene.add(pointLight);
+        const dirLight = new THREE.DirectionalLight(0xffd700, 0.8); 
+        dirLight.position.set(10, 10, 10);
+        scene.add(dirLight);
+
+        // --- 材质 ---
+        const borderMaterial = new THREE.MeshStandardMaterial({
+            color: 0xB76E79, metalness: 0.7, roughness: 0.2,
+        });
+
+        function createTextTexture(text) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff0f5'; ctx.fillRect(0, 0, 512, 512);
+            ctx.font = 'bold 80px Arial'; ctx.fillStyle = '#B76E79';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            const lines = text.split('\n'); const lineHeight = 100;
+            lines.forEach((line, i) => {
+                ctx.fillText(line, 256, 256 + (i - (lines.length-1)/2) * lineHeight);
+            });
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // --- 创建卡片 ---
+        const photoGroup = new THREE.Group();
+        scene.add(photoGroup);
+        const cardObjects = []; 
+        const loader = new THREE.TextureLoader();
+
+        function initCards() {
+            // 这里修改逻辑：不直接隐藏loading，而是等待用户第一次点击
+            // document.getElementById('loading').style.display = 'none';
+            document.getElementById('letterBtn').style.display = 'block';
+
+            const positions = [];
+            for (let i = 0; i < TOTAL_CARDS; i++) {
+                const t = (i / TOTAL_CARDS) * Math.PI * 2;
+                let x = 16 * Math.pow(Math.sin(t), 3);
+                let y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+                let z = (Math.random() - 0.5) * 4; 
+                positions.push({ x: x*0.5, y: y*0.5, z: z });
+            }
+
+            let currentPhotoIndex = 0; 
+            for (let i = 0; i < TOTAL_CARDS; i++) {
+                let material;
+                const isTextCard = (i + 1) % 4 === 0;
+
+                if (isTextCard) {
+                    const textStr = FILL_TEXTS[Math.floor(i/4) % FILL_TEXTS.length];
+                    material = new THREE.MeshBasicMaterial({ map: createTextTexture(textStr) });
+                } else {
+                    const photoNum = (currentPhotoIndex % PHOTO_COUNT) + 1;
+                    material = new THREE.MeshBasicMaterial({ 
+                        map: loader.load(`${photoNum}.jpg`) 
+                    });
+                    currentPhotoIndex++; 
+                }
+
+                const geometry = new THREE.PlaneGeometry(3, 4); 
+                const card = new THREE.Mesh(geometry, material);
+                const border = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.2), borderMaterial);
+                border.position.z = -0.05; 
+                card.add(border); 
+
+                const targetPos = positions[i];
+                card.position.set(targetPos.x, targetPos.y, targetPos.z);
+                card.lookAt(0, 0, 0);
+                card.rotation.z = (Math.random() - 0.5) * 0.5;
+
+                card.userData = {
+                    originPos: { x: targetPos.x, y: targetPos.y, z: targetPos.z },
+                    originRot: { x: card.rotation.x, y: card.rotation.y, z: card.rotation.z },
+                    explodePos: {
+                        x: (Math.random() - 0.5) * 60, y: (Math.random() - 0.5) * 60, z: (Math.random() - 0.5) * 50
+                    },
+                    explodeRot: {
+                        x: Math.random() * Math.PI * 2, y: Math.random() * Math.PI * 2, z: Math.random() * Math.PI * 2
+                    }
+                };
+                photoGroup.add(card);
+                cardObjects.push(card);
+            }
+        }
+
+        // --- 特效与动画 ---
+        const particlesGeometry = new THREE.BufferGeometry();
+        const particlesCount = 1000;
+        const posArray = new Float32Array(particlesCount * 3);
+        for(let i = 0; i < particlesCount * 3; i++) posArray[i] = (Math.random() - 0.5) * 100; 
+        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMesh = new THREE.Points(particlesGeometry, new THREE.PointsMaterial({
+            size: 0.1, color: 0xffd700, transparent: true, opacity: 0.8
+        }));
+        scene.add(particlesMesh);
+
+        let isExploded = false;
+        let isAnimating = false;
+        
+        function toggleState() {
+            // 第一次点击：隐藏提示，播放音乐，爆炸
+            const loadingText = document.getElementById('loading');
+            if(loadingText.style.display !== 'none'){
+                loadingText.style.display = 'none';
+                startMusic(); // 确保音乐播放
+            }
+
+            if (isAnimating) return;
+            if (document.getElementById('letterOverlay').style.display === 'flex') return;
+
+            isAnimating = true; isExploded = !isExploded;
+            cardObjects.forEach(card => {
+                const target = isExploded ? card.userData.explodePos : card.userData.originPos;
+                const targetRot = isExploded ? card.userData.explodeRot : card.userData.originRot;
+                new TWEEN.Tween(card.position).to(target, 2000).easing(isExploded ? TWEEN.Easing.Exponential.Out : TWEEN.Easing.Elastic.Out).start();
+                new TWEEN.Tween(card.rotation).to(targetRot, 2000).easing(TWEEN.Easing.Cubic.InOut).onComplete(() => { isAnimating = false; }).start();
+            });
+        }
+        
+        // 绑定点击事件
+        renderer.domElement.addEventListener('click', toggleState);
+        renderer.domElement.addEventListener('touchstart', toggleState);
+
+        initCards();
+
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+            TWEEN.update();
+            if (!isExploded) {
+                const beat = Math.sin(time * 3) * 0.5 + Math.sin(time * 6 + Math.PI) * 0.2; 
+                const scale = 1 + beat * 0.05; photoGroup.scale.set(scale, scale, scale);
+            }
+            particlesMesh.rotation.y = time * 0.05;
+            if (isExploded) {
+                cardObjects.forEach((card, index) => {
+                    card.position.y += Math.sin(time + index) * 0.005;
+                    card.rotation.x += 0.002; card.rotation.y += 0.002;
+                });
+                scene.rotation.y = Math.sin(time * 0.2) * 0.1;
+            } else { scene.rotation.y = 0; }
+            renderer.render(scene, camera);
+        }
+        animate();
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- 信件交互逻辑 ---
+        let typeWriterInterval;
+        
+        function openLetter() {
+            startMusic(); // 打开信件也尝试播放音乐（双重保险）
+            const overlay = document.getElementById('letterOverlay');
+            const typeArea = document.getElementById('typewriter');
+            
+            overlay.style.display = 'flex';
+            setTimeout(() => { overlay.style.opacity = 1; }, 10);
+            
+            typeArea.innerHTML = ''; 
+            let i = 0;
+            clearInterval(typeWriterInterval); 
+            
+            typeWriterInterval = setInterval(() => {
+                if (i < letterContent.length) {
+                    const char = letterContent.charAt(i);
+                    typeArea.innerHTML += char === '\n' ? '<br/>' : char;
+                    i++;
+                    const paper = document.getElementById('letterPaper');
+                    paper.scrollTop = paper.scrollHeight;
+                } else {
+                    clearInterval(typeWriterInterval);
+                }
+            }, 100); 
+        }
+
+        function closeLetter() {
+            const overlay = document.getElementById('letterOverlay');
+            overlay.style.opacity = 0;
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                clearInterval(typeWriterInterval);
+            }, 800);
+        }
+    </script>
+</body>
+</html>
